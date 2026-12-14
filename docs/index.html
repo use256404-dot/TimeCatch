@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TimeCatch에서 승강장 도착 예상 시각과 목표 열차 권장 출발 시각을 계산하세요.">
+  <meta name="theme-color" content="#F4F7FB">
+  <title>TimeCatch — 목표 열차 탑승 계산</title>
+  <link rel="stylesheet" href="./assets/styles.css">
+  <script src="./assets/logic.js" defer></script>
+  <script src="./assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 바로가기</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand" aria-label="TimeCatch">
+        <span class="brand-mark" aria-hidden="true"><span class="train-mark"></span></span>
+        <span>TimeCatch</span>
+      </div>
+      <button class="button button-secondary saved-trigger" id="show-saved" type="button">
+        <span class="icon-bookmark" aria-hidden="true"></span>저장한 조건
+      </button>
+    </div>
+  </header>
+
+  <main class="shell main-content" id="main" tabindex="-1">
+    <span class="sr-only" id="minute-unit">단위는 분입니다.</span>
+    <div class="page-heading">
+      <h1>목표 열차 탑승 계산</h1>
+      <p>출발지부터 목표 열차 승강장까지 걸리는 시간을 입력하세요.</p>
+    </div>
+    <noscript><p class="notice notice-error">탑승 시간을 계산하려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+
+    <div class="calculator-layout">
+      <section class="panel input-panel" aria-labelledby="input-title">
+        <div class="panel-header panel-header-with-action">
+          <div class="panel-heading">
+            <h2 id="input-title">이동 조건 입력</h2>
+            <p>날짜와 시각은 한국 표준시로 입력해 주세요.</p>
+          </div>
+          <button class="button button-secondary" id="load-example" type="button">예시 데이터 불러오기</button>
+        </div>
+        <form id="commute-form" novalidate>
+          <section class="form-section" aria-labelledby="journey-title">
+            <h3 id="journey-title">이용 일시</h3>
+            <div class="schedule-grid">
+              <fieldset class="schedule-card">
+                <legend>계획 출발</legend>
+                <div class="field">
+                  <label for="departure-date">날짜</label>
+                  <input id="departure-date" type="date" min="0001-01-01" max="9999-12-31" required>
+                  <p class="field-error" id="departure-date-error" hidden></p>
+                </div>
+                <div class="field clock-field" role="group" aria-labelledby="departure-clock-label">
+                  <span class="field-label" id="departure-clock-label">시각 <span class="label-note">24시간제</span></span>
+                  <div class="clock-control">
+                    <label class="sr-only" for="departure-hour">계획 출발 시</label>
+                    <input id="departure-hour" class="clock-part" type="text" inputmode="numeric" maxlength="2" placeholder="시" required>
+                    <span aria-hidden="true">:</span>
+                    <label class="sr-only" for="departure-minute">계획 출발 분</label>
+                    <input id="departure-minute" class="clock-part" type="text" inputmode="numeric" maxlength="2" placeholder="분" required>
+                  </div>
+                  <p class="field-error" id="departure-clock-error" hidden></p>
+                </div>
+              </fieldset>
+              <fieldset class="schedule-card">
+                <legend>목표 열차 출발</legend>
+                <div class="field">
+                  <label for="train-date">날짜</label>
+                  <input id="train-date" type="date" min="0001-01-01" max="9999-12-31" aria-describedby="train-date-help" required>
+                  <p class="field-error" id="train-date-error" hidden></p>
+                </div>
+                <div class="field clock-field" role="group" aria-labelledby="train-clock-label">
+                  <span class="field-label" id="train-clock-label">시각 <span class="label-note">24시간제</span></span>
+                  <div class="clock-control">
+                    <label class="sr-only" for="train-hour">목표 열차 출발 시</label>
+                    <input id="train-hour" class="clock-part" type="text" inputmode="numeric" maxlength="2" placeholder="시" required>
+                    <span aria-hidden="true">:</span>
+                    <label class="sr-only" for="train-minute">목표 열차 출발 분</label>
+                    <input id="train-minute" class="clock-part" type="text" inputmode="numeric" maxlength="2" placeholder="분" required>
+                  </div>
+                  <p class="field-error" id="train-clock-error" hidden></p>
+                </div>
+              </fieldset>
+            </div>
+            <p class="field-help" id="train-date-help">자정 이후 열차는 실제 출발 날짜를 선택하세요.</p>
+          </section>
+
+          <section class="form-section" aria-labelledby="route-title">
+            <h3 id="route-title">기본 이동 구간</h3>
+            <div class="field-grid route-names">
+              <div class="field">
+                <label for="origin">출발지 <span class="label-note">선택</span></label>
+                <input id="origin" type="text" placeholder="예: 집">
+              </div>
+              <div class="field">
+                <label for="station-name">목표 승차역 <span class="label-note">선택</span></label>
+                <input id="station-name" type="text" placeholder="예: 서울역">
+              </div>
+            </div>
+            <p class="field-help" id="segments-help">첫 교통수단의 통상 대기와 차량 이동, 승차역 진입점까지의 도보를 구간별로 입력하세요. 갈아타는 시간은 아래 중간 환승에 입력하세요.</p>
+            <ol class="segment-list" id="segment-list" aria-describedby="segments-help"></ol>
+            <button class="button button-secondary add-segment" type="button" id="add-segment"><span class="icon-plus" aria-hidden="true"></span>구간 추가</button>
+          </section>
+
+          <section class="form-section" aria-labelledby="adjustments-title">
+            <h3 id="adjustments-title">별도 소요시간과 목표 여유</h3>
+            <div class="field-grid adjustments-grid">
+              <div class="field">
+                <label for="transfer">중간 환승시간</label>
+                <p class="field-help" id="transfer-help">앞 교통수단에서 내려 다음 수단에 타기까지 걸리는 이동과 통상 대기 시간입니다.</p>
+                <div class="unit-control"><input id="transfer" type="text" inputmode="numeric" value="0" aria-describedby="transfer-help minute-unit" required><span aria-hidden="true">분</span></div>
+                <p class="field-error" id="transfer-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="station">승차역 내 이동시간</label>
+                <p class="field-help" id="station-help">승차역 진입점부터 승강장까지의 시간입니다. 역 안에서 내리면 하차 지점부터 계산하세요.</p>
+                <div class="unit-control"><input id="station" type="text" inputmode="numeric" placeholder="예: 8" aria-describedby="station-help minute-unit" required><span aria-hidden="true">분</span></div>
+                <p class="field-error" id="station-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="delay">추가 예상 지연시간</label>
+                <p class="field-help" id="delay-help">평소 이동·환승·역내 이동보다 더 걸릴 시간만 입력하세요.</p>
+                <div class="unit-control"><input id="delay" type="text" inputmode="numeric" value="0" aria-describedby="delay-help minute-unit" required><span aria-hidden="true">분</span></div>
+                <p class="field-error" id="delay-error" hidden></p>
+              </div>
+              <div class="field">
+                <label for="buffer">목표 여유시간</label>
+                <p class="field-help" id="buffer-help">승강장 도착 후 열차 출발 전까지 확보하고 싶은 시간입니다.</p>
+                <div class="unit-control"><input id="buffer" type="text" inputmode="numeric" value="10" aria-describedby="buffer-help minute-unit" required><span aria-hidden="true">분</span></div>
+                <p class="field-error" id="buffer-error" hidden></p>
+              </div>
+            </div>
+          </section>
+
+          <div class="form-actions">
+            <button class="button button-primary" type="submit" id="calculate">탑승 가능성 계산</button>
+            <button class="button button-secondary" type="button" id="save-current">이동 조건 저장</button>
+          </div>
+          <p class="notice" id="form-message" role="status" hidden></p>
+        </form>
+      </section>
+
+      <section class="panel result-panel" aria-labelledby="result-title">
+        <div class="panel-header">
+          <h2 id="result-title" tabindex="-1">분석 결과</h2>
+          <p id="result-source">직접 입력한 이동 조건 기준</p>
+        </div>
+        <div id="result-placeholder">
+          <div class="result-empty">
+            <span class="icon-clock" aria-hidden="true"></span>
+            <p id="result-message">이동 조건을 입력하면<br>탑승 예상 결과가 표시됩니다.</p>
+          </div>
+          <dl class="empty-metrics" aria-hidden="true">
+            <div><dt>권장 출발</dt><dd>—</dd></div>
+            <div><dt>승강장 도착 예상</dt><dd>—</dd></div>
+            <div><dt>열차 출발까지 남은 여유</dt><dd>—</dd></div>
+          </dl>
+        </div>
+        <div id="result-content" hidden>
+          <div class="decision" id="decision">
+            <div class="decision-header"><span id="result-badge"></span><span id="result-possibility"></span></div>
+            <p id="result-reason"></p>
+            <p class="decision-context" id="result-context"></p>
+          </div>
+          <div class="recommendation">
+            <h3>권장 출발</h3>
+            <div class="recommendation-time" id="recommended-time"></div>
+            <p id="recommendation-note"></p>
+          </div>
+          <dl class="result-metrics">
+            <div><dt>승강장 도착 예상</dt><dd id="arrival-time"></dd></div>
+            <div><dt>열차 출발까지 남은 여유</dt><dd id="slack-time"></dd></div>
+          </dl>
+          <details class="breakdown" id="breakdown">
+            <summary><span id="breakdown-toggle-label">소요시간 내역 보기</span><span class="breakdown-total">총 <strong id="duration"></strong></span><span class="icon-chevron" aria-hidden="true"></span></summary>
+            <dl class="breakdown-list" id="breakdown-list"></dl>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel scenario-panel" aria-labelledby="scenario-title">
+      <div class="panel-header">
+        <h2 id="scenario-title">지연 시나리오 비교</h2>
+        <p id="scenario-help">각 대안의 총 추가 지연시간으로 기본 추가 지연시간을 바꿔 계산합니다.</p>
+      </div>
+      <p class="scenario-placeholder" id="scenario-placeholder">탑승 가능성을 계산하면 기본 조건과 두 가지 지연 대안을 비교할 수 있어요.</p>
+      <div id="scenario-view" hidden></div>
+      <p class="sr-only" role="status" id="scenario-announcement"></p>
+    </section>
+  </main>
+
+  <template id="segment-template">
+    <li class="segment-row">
+      <div class="field segment-name-field">
+        <label data-segment-name-label>구간명</label>
+        <input data-segment-name type="text" placeholder="예: 버스 이동" required>
+        <p class="field-error" data-segment-name-error hidden></p>
+      </div>
+      <div class="field segment-minutes-field">
+        <label data-segment-minutes-label>소요시간</label>
+        <div class="unit-control"><input data-segment-minutes type="text" inputmode="numeric" placeholder="예: 5" aria-describedby="minute-unit" required><span aria-hidden="true">분</span></div>
+        <p class="field-error" data-segment-minutes-error hidden></p>
+      </div>
+      <button class="icon-button segment-remove" type="button"><span class="icon-trash" aria-hidden="true"></span></button>
+    </li>
+  </template>
+
+  <dialog class="saved-dialog" id="saved-dialog" aria-labelledby="saved-title">
+    <div class="dialog-header">
+      <h2 id="saved-title" tabindex="-1">저장한 이동 조건</h2>
+      <button class="icon-button close-dialog" id="close-saved" type="button" aria-label="저장한 조건 닫기"><span aria-hidden="true">×</span></button>
+    </div>
+    <div class="dialog-body">
+      <p class="notice" id="saved-message" role="status" hidden></p>
+      <section id="saved-list-panel" aria-label="저장 조건 목록">
+        <p class="dialog-help">이 브라우저에서 다시 불러올 수 있어요.</p>
+        <p class="scenario-placeholder" id="saved-empty">저장한 이동 조건이 없습니다.</p>
+        <ul class="saved-list" id="saved-list"></ul>
+      </section>
+      <form id="saved-editor" hidden novalidate>
+        <div class="field">
+          <label for="saved-name">저장 이름</label>
+          <input id="saved-name" type="text" placeholder="예: 월요일 오전 통학" aria-describedby="saved-name-help" required>
+          <p class="field-help" id="saved-name-help">이 브라우저에서 다시 불러올 수 있어요.</p>
+          <p class="field-error" id="saved-name-error" hidden></p>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-primary" id="confirm-save" type="submit">저장</button>
+          <button class="button button-secondary" id="cancel-save" type="button">취소</button>
+        </div>
+      </form>
+      <section id="delete-panel" aria-labelledby="delete-title" hidden>
+        <h3 id="delete-title" tabindex="-1">이동 조건 삭제</h3>
+        <p id="delete-question"></p>
+        <div class="dialog-actions">
+          <button class="button button-danger" id="confirm-delete" type="button">삭제</button>
+          <button class="button button-secondary" id="cancel-delete" type="button">취소</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>
